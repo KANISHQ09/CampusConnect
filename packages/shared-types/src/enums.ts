@@ -1,0 +1,126 @@
+export enum UserRole {
+  STUDENT = 'STUDENT',
+  FACULTY = 'FACULTY',
+  TG = 'TG',
+  HOD = 'HOD',
+  IT_ADMIN = 'IT_ADMIN',
+  IT_SECURITY_HEAD = 'IT_SECURITY_HEAD',
+  GRIEVANCE_OFFICER = 'GRIEVANCE_OFFICER',
+  EXAM_CONTROLLER = 'EXAM_CONTROLLER',
+  VICE_CHAIRMAN = 'VICE_CHAIRMAN',
+  CHAIRMAN = 'CHAIRMAN',
+  SUPER_ADMIN = 'SUPER_ADMIN',
+}
+
+export enum RequestStatus {
+  DRAFT = 'DRAFT',
+  AI_PROCESSING = 'AI_PROCESSING',
+  NEEDS_CLARIFICATION = 'NEEDS_CLARIFICATION',
+  READY_FOR_SUBMISSION = 'READY_FOR_SUBMISSION',
+  SUBMITTED = 'SUBMITTED',
+  UNDER_REVIEW = 'UNDER_REVIEW',
+  AWAITING_APPROVAL = 'AWAITING_APPROVAL',
+  APPOINTMENT_PENDING = 'APPOINTMENT_PENDING',
+  APPOINTMENT_SCHEDULED = 'APPOINTMENT_SCHEDULED',
+  IN_PROGRESS = 'IN_PROGRESS',
+  RESOLVED = 'RESOLVED',
+  REJECTED = 'REJECTED',
+  CLOSED = 'CLOSED',
+  CANCELLED = 'CANCELLED',
+}
+
+export enum ApprovalStepStatus {
+  PENDING = 'PENDING',
+  APPROVED = 'APPROVED',
+  REJECTED = 'REJECTED',
+  RETURNED = 'RETURNED',
+  REASSIGNED = 'REASSIGNED',
+  SKIPPED_COI = 'SKIPPED_COI',
+}
+
+export enum ApprovalDecision {
+  APPROVE = 'APPROVE',
+  REJECT = 'REJECT',
+  RETURN_FOR_CLARIFICATION = 'RETURN_FOR_CLARIFICATION',
+  REASSIGN = 'REASSIGN',
+}
+
+export enum PriorityLevel {
+  LOW = 'LOW',
+  MEDIUM = 'MEDIUM',
+  HIGH = 'HIGH',
+  CRITICAL = 'CRITICAL',
+}
+
+export enum ConfidentialityLevel {
+  PUBLIC = 'PUBLIC',
+  RESTRICTED = 'RESTRICTED',
+  CONFIDENTIAL = 'CONFIDENTIAL',
+}
+
+export enum AppointmentStatus {
+  PROPOSED = 'PROPOSED',
+  CONFIRMED = 'CONFIRMED',
+  RESCHEDULED = 'RESCHEDULED',
+  CANCELLED = 'CANCELLED',
+  COMPLETED = 'COMPLETED',
+  NO_SHOW = 'NO_SHOW',
+}
+
+export enum MeetingType {
+  IN_PERSON = 'IN_PERSON',
+  ONLINE = 'ONLINE',
+}
+
+export enum CommentVisibility {
+  STUDENT_VISIBLE = 'STUDENT_VISIBLE',
+  INTERNAL = 'INTERNAL',
+}
+
+export enum StageExecutionMode {
+  SEQUENTIAL = 'SEQUENTIAL',
+  PARALLEL = 'PARALLEL',
+}
+
+export enum NotificationChannel {
+  IN_APP = 'IN_APP',
+  EMAIL = 'EMAIL',
+}
+
+export const PRIVILEGED_ROLES: ReadonlySet<UserRole> = new Set([
+  UserRole.HOD,
+  UserRole.IT_ADMIN,
+  UserRole.IT_SECURITY_HEAD,
+  UserRole.GRIEVANCE_OFFICER,
+  UserRole.EXAM_CONTROLLER,
+  UserRole.VICE_CHAIRMAN,
+  UserRole.CHAIRMAN,
+  UserRole.SUPER_ADMIN,
+]);
+
+export const AUTHORITY_ROLES: ReadonlySet<UserRole> = new Set([
+  UserRole.FACULTY,
+  UserRole.TG,
+  UserRole.HOD,
+  UserRole.IT_SECURITY_HEAD,
+  UserRole.GRIEVANCE_OFFICER,
+  UserRole.EXAM_CONTROLLER,
+  UserRole.VICE_CHAIRMAN,
+  UserRole.CHAIRMAN,
+]);
+
+export const EDITABLE_REQUEST_STATUSES: ReadonlySet<RequestStatus> = new Set([
+  RequestStatus.DRAFT,
+  RequestStatus.NEEDS_CLARIFICATION,
+  RequestStatus.READY_FOR_SUBMISSION,
+]);
+
+export const WITHDRAWABLE_REQUEST_STATUSES: ReadonlySet<RequestStatus> = new Set([
+  RequestStatus.DRAFT,
+  RequestStatus.AI_PROCESSING,
+  RequestStatus.NEEDS_CLARIFICATION,
+  RequestStatus.READY_FOR_SUBMISSION,
+  RequestStatus.SUBMITTED,
+  RequestStatus.UNDER_REVIEW,
+  RequestStatus.AWAITING_APPROVAL,
+]);

@@ -1,0 +1,650 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ---------------------------------------------------------------------------
+// 1. Identity & Organisation
+// ---------------------------------------------------------------------------
+
+model Institution {
+  id        String   @id @default(uuid()) @db.Uuid
+  code      String   @unique
+  name      String
+  domain    String
+  timezone  String   @default("Asia/Kolkata")
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  campuses            Campus[]
+  departments         Department[]
+  users               User[]
+  requestCategories   RequestCategory[]
+  requests            Request[]
+  workflowDefinitions WorkflowDefinition[]
+  institutionPolicies InstitutionPolicy[]
+  auditLogs           AuditLog[]
+  notifications       Notification[]
+
+  @@map("institutions")
+}
+
+model Campus {
+  id            String   @id @default(uuid()) @db.Uuid
+  institutionId String   @map("institution_id") @db.Uuid
+  code          String
+  name          String
+  address       String?
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  institution Institution  @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  departments Department[]
+  users       User[]
+
+  @@unique([institutionId, code])
+  @@map("campuses")
+}
+
+model Department {
+  id            String   @id @default(uuid()) @db.Uuid
+  institutionId String   @map("institution_id") @db.Uuid
+  campusId      String   @map("campus_id") @db.Uuid
+  code          String
+  name          String
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  institution Institution @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  campus      Campus      @relation(fields: [campusId], references: [id], onDelete: Cascade)
+  users       User[]
+
+  @@unique([institutionId, code])
+  @@map("departments")
+}
+
+model User {
+  id                 String    @id @default(uuid()) @db.Uuid
+  institutionId      String    @map("institution_id") @db.Uuid
+  campusId           String?   @map("campus_id") @db.Uuid
+  departmentId       String?   @map("department_id") @db.Uuid
+  email              String
+  passwordHash       String    @map("password_hash")
+  fullName           String    @map("full_name")
+  registrationNumber String?   @map("registration_number")
+  phone              String?
+  avatarUrl          String?   @map("avatar_url")
+  emailVerified      Boolean   @default(false) @map("email_verified")
+  emailVerifyToken   String?   @map("email_verify_token")
+  mfaEnabled         Boolean   @default(false) @map("mfa_enabled")
+  mfaSecretEncrypted String?   @map("mfa_secret_encrypted")
+  failedLoginCount   Int       @default(0) @map("failed_login_count")
+  lockedUntil        DateTime? @map("locked_until")
+  active             Boolean   @default(true)
+  createdAt          DateTime  @default(now()) @map("created_at")
+  updatedAt          DateTime  @updatedAt @map("updated_at")
+
+  institution Institution @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  campus      Campus?     @relation(fields: [campusId], references: [id])
+  department  Department? @relation(fields: [departmentId], references: [id])
+
+  userRoles               UserRoleAssignment[]
+  refreshTokens           RefreshToken[]
+  consentRecords          ConsentRecord[]
+  subordinateRelations    ReportingRelationship[] @relation("Subordinate")
+  supervisorRelations     ReportingRelationship[] @relation("Supervisor")
+  mentees                 StudentMentor[]         @relation("Mentor")
+  mentors                 StudentMentor[]         @relation("Student")
+  submittedRequests       Request[]               @relation("StudentRequests")
+  respondentRequests      Request[]               @relation("RespondentRequests")
+  comments                RequestComment[]
+  assignedApprovalSteps   ApprovalStep[]          @relation("AssignedApprover")
+  availabilitySlots       AvailabilitySlot[]
+  authorityAppointments   Appointment[]           @relation("AuthorityAppointments")
+  studentAppointments     Appointment[]           @relation("StudentAppointments")
+  notifications           Notification[]
+  notificationPreferences NotificationPreference?
+  auditLogs               AuditLog[]
+  externalIdentityMaps    ExternalIdentityMap[]
+
+  @@unique([institutionId, email])
+  @@index([institutionId, departmentId])
+  @@map("users")
+}
+
+model Role {
+  id          String   @id @default(uuid()) @db.Uuid
+  code        String   @unique
+  name        String
+  description String?
+  isPrivileged Boolean @default(false) @map("is_privileged")
+
+  userRoles   UserRoleAssignment[]
+  permissions RolePermission[]
+
+  @@map("roles")
+}
+
+model RolePermission {
+  id         String @id @default(uuid()) @db.Uuid
+  roleId     String @map("role_id") @db.Uuid
+  permission String
+
+  role Role @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@unique([roleId, permission])
+  @@map("role_permissions")
+}
+
+model UserRoleAssignment {
+  id            String    @id @default(uuid()) @db.Uuid
+  institutionId String    @map("institution_id") @db.Uuid
+  userId        String    @map("user_id") @db.Uuid
+  roleId        String    @map("role_id") @db.Uuid
+  scopeType     String    @default("INSTITUTION") @map("scope_type") // INSTITUTION | CAMPUS | DEPARTMENT
+  scopeId       String?   @map("scope_id") @db.Uuid
+  validFrom     DateTime  @default(now()) @map("valid_from")
+  validUntil    DateTime? @map("valid_until")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role Role @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, roleId, scopeType, scopeId])
+  @@index([institutionId, userId])
+  @@map("user_roles")
+}
+
+model RefreshToken {
+  id         String    @id @default(uuid()) @db.Uuid
+  userId     String    @map("user_id") @db.Uuid
+  familyId   String    @map("family_id") @db.Uuid
+  tokenHash  String    @unique @map("token_hash")
+  expiresAt  DateTime  @map("expires_at")
+  revokedAt  DateTime? @map("revoked_at")
+  replacedBy String?   @map("replaced_by") @db.Uuid
+  createdAt  DateTime  @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, familyId])
+  @@map("refresh_tokens")
+}
+
+model ConsentRecord {
+  id            String   @id @default(uuid()) @db.Uuid
+  institutionId String   @map("institution_id") @db.Uuid
+  userId        String   @map("user_id") @db.Uuid
+  purpose       String
+  policyVersion String   @map("policy_version")
+  accepted      Boolean
+  ipAddress     String?  @map("ip_address")
+  acceptedAt    DateTime @default(now()) @map("accepted_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([institutionId, userId])
+  @@map("consent_records")
+}
+
+// ---------------------------------------------------------------------------
+// 2. Hierarchy & Specialist Authorities
+// ---------------------------------------------------------------------------
+
+model ReportingRelationship {
+  id               String    @id @default(uuid()) @db.Uuid
+  institutionId    String    @map("institution_id") @db.Uuid
+  subordinateId    String    @map("subordinate_id") @db.Uuid
+  supervisorId     String    @map("supervisor_id") @db.Uuid
+  relationshipType String    @map("relationship_type") // TG_TO_HOD | HOD_TO_VC | VC_TO_CHAIRMAN | STUDENT_TO_TG
+  validFrom        DateTime  @default(now()) @map("valid_from")
+  validUntil       DateTime? @map("valid_until")
+  active           Boolean   @default(true)
+
+  subordinate User @relation("Subordinate", fields: [subordinateId], references: [id], onDelete: Cascade)
+  supervisor  User @relation("Supervisor", fields: [supervisorId], references: [id], onDelete: Cascade)
+
+  @@index([institutionId, subordinateId, active])
+  @@map("reporting_relationships")
+}
+
+model StudentMentor {
+  id            String    @id @default(uuid()) @db.Uuid
+  institutionId String    @map("institution_id") @db.Uuid
+  studentId     String    @map("student_id") @db.Uuid
+  mentorId      String    @map("mentor_id") @db.Uuid
+  validFrom     DateTime  @default(now()) @map("valid_from")
+  validUntil    DateTime? @map("valid_until")
+
+  student User @relation("Student", fields: [studentId], references: [id], onDelete: Cascade)
+  mentor  User @relation("Mentor", fields: [mentorId], references: [id], onDelete: Cascade)
+
+  @@index([institutionId, studentId])
+  @@map("student_mentors")
+}
+
+// ---------------------------------------------------------------------------
+// 3. Request Management
+// ---------------------------------------------------------------------------
+
+model RequestCategory {
+  id                   String  @id @default(uuid()) @db.Uuid
+  institutionId        String  @map("institution_id") @db.Uuid
+  slug                 String
+  name                 String
+  description          String?
+  icon                 String?
+  defaultPriority      String  @default("MEDIUM") @map("default_priority")
+  defaultConfidential  Boolean @default(false) @map("default_confidential")
+  specialistRole       String? @map("specialist_role")
+  active               Boolean @default(true)
+
+  institution Institution @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  requests    Request[]
+
+  @@unique([institutionId, slug])
+  @@map("request_categories")
+}
+
+model Request {
+  id                     String   @id @default(uuid()) @db.Uuid
+  trackingId             String   @unique @map("tracking_id")
+  institutionId          String   @map("institution_id") @db.Uuid
+  studentId              String   @map("student_id") @db.Uuid
+  categoryId             String   @map("category_id") @db.Uuid
+  title                  String
+  originalDescription    String   @map("original_description")
+  formalBody             String?  @map("formal_body")
+  status                 String   @default("DRAFT")
+  priority               String   @default("MEDIUM")
+  confidentiality        String   @default("PUBLIC") // PUBLIC | RESTRICTED | CONFIDENTIAL
+  requestedAuthorityRole String?  @map("requested_authority_role")
+  respondentUserId       String?  @map("respondent_user_id") @db.Uuid // Subject of complaint for COI checks
+  submittedAt            DateTime? @map("submitted_at")
+  resolvedAt             DateTime? @map("resolved_at")
+  createdAt              DateTime @default(now()) @map("created_at")
+  updatedAt              DateTime @updatedAt @map("updated_at")
+
+  institution       Institution           @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  student           User                  @relation("StudentRequests", fields: [studentId], references: [id])
+  respondent        User?                 @relation("RespondentRequests", fields: [respondentUserId], references: [id])
+  category          RequestCategory       @relation(fields: [categoryId], references: [id])
+  attachments       RequestAttachment[]
+  comments          RequestComment[]
+  timelineEvents    RequestTimelineEvent[]
+  aiAnalyses        AiAnalysis[]
+  aiDrafts          AiDraft[]
+  aiRecommendations AiRecommendation[]
+  workflowInstances WorkflowInstance[]
+  appointments      Appointment[]
+
+  @@index([institutionId, status])
+  @@index([studentId, createdAt])
+  @@index([categoryId, priority])
+  @@map("requests")
+}
+
+model RequestAttachment {
+  id            String   @id @default(uuid()) @db.Uuid
+  institutionId String   @map("institution_id") @db.Uuid
+  requestId     String   @map("request_id") @db.Uuid
+  uploadedById  String   @map("uploaded_by_id") @db.Uuid
+  fileName      String   @map("file_name")
+  mimeType      String   @map("mime_type")
+  sizeBytes     Int      @map("size_bytes")
+  storageKey    String   @map("storage_key")
+  checksumSha256 String  @map("checksum_sha256")
+  scanStatus    String   @default("PENDING") @map("scan_status") // PENDING | CLEAN | INFECTED
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  request Request @relation(fields: [requestId], references: [id], onDelete: Cascade)
+
+  @@index([institutionId, requestId])
+  @@map("request_attachments")
+}
+
+model RequestComment {
+  id            String   @id @default(uuid()) @db.Uuid
+  institutionId String   @map("institution_id") @db.Uuid
+  requestId     String   @map("request_id") @db.Uuid
+  authorId      String   @map("author_id") @db.Uuid
+  body          String
+  visibility    String   @default("STUDENT_VISIBLE") // STUDENT_VISIBLE | INTERNAL
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  request Request @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  author  User    @relation(fields: [authorId], references: [id])
+
+  @@index([institutionId, requestId])
+  @@map("request_comments")
+}
+
+model RequestTimelineEvent {
+  id            String   @id @default(uuid()) @db.Uuid
+  institutionId String   @map("institution_id") @db.Uuid
+  requestId     String   @map("request_id") @db.Uuid
+  eventType     String   @map("event_type")
+  title         String
+  description   String
+  actorId       String?  @map("actor_id") @db.Uuid
+  actorName     String?  @map("actor_name")
+  actorRole     String?  @map("actor_role")
+  visibility    String   @default("STUDENT_VISIBLE")
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  request Request @relation(fields: [requestId], references: [id], onDelete: Cascade)
+
+  @@index([institutionId, requestId, createdAt])
+  @@map("request_timeline_events")
+}
+
+model IdempotencyKey {
+  id            String   @id @default(uuid()) @db.Uuid
+  institutionId String   @map("institution_id") @db.Uuid
+  userId        String   @map("user_id") @db.Uuid
+  key           String
+  endpoint      String
+  responseCode  Int      @map("response_code")
+  responseBody  Json     @map("response_body")
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  @@unique([userId, endpoint, key])
+  @@map("idempotency_keys")
+}
+
+// ---------------------------------------------------------------------------
+// 4. AI Intelligence Engine (Advisory Only)
+// ---------------------------------------------------------------------------
+
+model AiAnalysis {
+  id                       String   @id @default(uuid()) @db.Uuid
+  institutionId            String   @map("institution_id") @db.Uuid
+  requestId                String   @map("request_id") @db.Uuid
+  categorySlug             String   @map("category_slug")
+  aiPriority               String   @map("ai_priority")
+  deterministicPriority    String   @map("deterministic_priority")
+  finalPriority            String   @map("final_priority")
+  summary                  String
+  extractedFacts           Json     @map("extracted_facts")
+  missingInformation       Json     @map("missing_information")
+  clarifyingQuestions      Json     @map("clarifying_questions")
+  recommendedAuthorityRole String   @map("recommended_authority_role")
+  routingReasoning         String   @map("routing_reasoning")
+  confidenceScore          Float    @map("confidence_score")
+  confidentialitySuggested String   @map("confidentiality_suggested")
+  riskFlags                Json     @map("risk_flags")
+  executiveSummary         Json?    @map("executive_summary")
+  modelName                String   @map("model_name")
+  modelVersion             String   @map("model_version")
+  redactedPromptPreview    String?  @map("redacted_prompt_preview")
+  createdAt                DateTime @default(now()) @map("created_at")
+
+  request Request @relation(fields: [requestId], references: [id], onDelete: Cascade)
+
+  @@index([institutionId, requestId])
+  @@map("ai_analyses")
+}
+
+model AiDraft {
+  id                 String    @id @default(uuid()) @db.Uuid
+  institutionId      String    @map("institution_id") @db.Uuid
+  requestId          String    @map("request_id") @db.Uuid
+  version            Int
+  formalTitle        String    @map("formal_title")
+  formalBody         String    @map("formal_body")
+  confirmedByStudent Boolean   @default(false) @map("confirmed_by_student")
+  confirmedAt        DateTime? @map("confirmed_at")
+  createdAt          DateTime  @default(now()) @map("created_at")
+
+  request Request @relation(fields: [requestId], references: [id], onDelete: Cascade)
+
+  @@unique([requestId, version])
+  @@map("ai_drafts")
+}
+
+model AiRecommendation {
+  id                       String   @id @default(uuid()) @db.Uuid
+  institutionId            String   @map("institution_id") @db.Uuid
+  requestId                String   @map("request_id") @db.Uuid
+  recommendedAuthorityRole String   @map("recommended_authority_role")
+  alternativeAuthorityRole String?  @map("alternative_authority_role")
+  reasoningSummary         String   @map("reasoning_summary")
+  confidenceScore          Float    @map("confidence_score")
+  advisoryOnly             Boolean  @default(true) @map("advisory_only")
+  createdAt                DateTime @default(now()) @map("created_at")
+
+  request Request @relation(fields: [requestId], references: [id], onDelete: Cascade)
+
+  @@index([institutionId, requestId])
+  @@map("ai_recommendations")
+}
+
+// ---------------------------------------------------------------------------
+// 5. Routing, Workflow Engine & Human Approvals
+// ---------------------------------------------------------------------------
+
+model InstitutionPolicy {
+  id            String   @id @default(uuid()) @db.Uuid
+  institutionId String   @map("institution_id") @db.Uuid
+  name          String
+  description   String?
+  active        Boolean  @default(true)
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  institution Institution     @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  versions    PolicyVersion[]
+
+  @@map("institution_policies")
+}
+
+model PolicyVersion {
+  id          String   @id @default(uuid()) @db.Uuid
+  policyId    String   @map("policy_id") @db.Uuid
+  version     Int
+  rulesJson   Json     @map("rules_json") // Category -> workflow code, COI rules, critical responders
+  publishedAt DateTime @default(now()) @map("published_at")
+
+  policy InstitutionPolicy @relation(fields: [policyId], references: [id], onDelete: Cascade)
+
+  @@unique([policyId, version])
+  @@map("policy_versions")
+}
+
+model WorkflowDefinition {
+  id            String   @id @default(uuid()) @db.Uuid
+  institutionId String   @map("institution_id") @db.Uuid
+  code          String
+  name          String
+  categorySlug  String   @map("category_slug")
+  stagesJson    Json     @map("stages_json") // Array of WorkflowStageDefinition
+  version       Int      @default(1)
+  active        Boolean  @default(true)
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  institution Institution        @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  instances   WorkflowInstance[]
+
+  @@unique([institutionId, code, version])
+  @@map("workflow_definitions")
+}
+
+model WorkflowInstance {
+  id                   String    @id @default(uuid()) @db.Uuid
+  institutionId        String    @map("institution_id") @db.Uuid
+  requestId            String    @map("request_id") @db.Uuid
+  workflowDefinitionId String    @map("workflow_definition_id") @db.Uuid
+  status               String    @default("ACTIVE") // ACTIVE | HALTED | COMPLETED | CANCELLED
+  currentStageOrder    Int       @default(1) @map("current_stage_order")
+  resolvedRouteSummary Json      @map("resolved_route_summary")
+  startedAt            DateTime  @default(now()) @map("started_at")
+  completedAt          DateTime? @map("completed_at")
+
+  request    Request            @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  definition WorkflowDefinition @relation(fields: [workflowDefinitionId], references: [id])
+  steps      ApprovalStep[]
+
+  @@index([institutionId, requestId])
+  @@map("workflow_instances")
+}
+
+model ApprovalStep {
+  id                 String    @id @default(uuid()) @db.Uuid
+  institutionId      String    @map("institution_id") @db.Uuid
+  workflowInstanceId String    @map("workflow_instance_id") @db.Uuid
+  requestId          String    @map("request_id") @db.Uuid
+  stageOrder         Int       @map("stage_order")
+  stageName          String    @map("stage_name")
+  executionMode      String    @default("SEQUENTIAL") @map("execution_mode")
+  assignedUserId     String    @map("assigned_user_id") @db.Uuid
+  assignedRole       String    @map("assigned_role")
+  status             String    @default("PENDING") // PENDING | APPROVED | REJECTED | RETURNED | REASSIGNED | SKIPPED_COI
+  active             Boolean   @default(false)
+  decision           String?
+  remarks            String?
+  decidedById        String?   @map("decided_by_id") @db.Uuid
+  decidedAt          DateTime? @map("decided_at")
+  dueAt              DateTime  @map("due_at")
+  version            Int       @default(1) // Optimistic concurrency lock
+  createdAt          DateTime  @default(now()) @map("created_at")
+
+  workflowInstance WorkflowInstance @relation(fields: [workflowInstanceId], references: [id], onDelete: Cascade)
+  assignedUser     User             @relation("AssignedApprover", fields: [assignedUserId], references: [id])
+
+  @@index([assignedUserId, status])
+  @@index([institutionId, requestId, stageOrder])
+  @@map("approval_steps")
+}
+
+model OutboxEvent {
+  id            String    @id @default(uuid()) @db.Uuid
+  institutionId String    @map("institution_id") @db.Uuid
+  aggregateType String    @map("aggregate_type")
+  aggregateId   String    @map("aggregate_id") @db.Uuid
+  eventType     String    @map("event_type")
+  payload       Json
+  publishedAt   DateTime? @map("published_at")
+  createdAt     DateTime  @default(now()) @map("created_at")
+
+  @@index([publishedAt, createdAt])
+  @@map("outbox_events")
+}
+
+// ---------------------------------------------------------------------------
+// 6. Appointments, Notifications & Audit
+// ---------------------------------------------------------------------------
+
+model AvailabilitySlot {
+  id             String   @id @default(uuid()) @db.Uuid
+  institutionId  String   @map("institution_id") @db.Uuid
+  authorityId    String   @map("authority_id") @db.Uuid
+  startTime      DateTime @map("start_time")
+  endTime        DateTime @map("end_time")
+  meetingType    String   @default("IN_PERSON") @map("meeting_type")
+  locationOrLink String   @map("location_or_link")
+  isBooked       Boolean  @default(false) @map("is_booked")
+  version        Int      @default(1)
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  authority    User          @relation(fields: [authorityId], references: [id], onDelete: Cascade)
+  appointments Appointment[]
+
+  @@index([authorityId, startTime])
+  @@map("availability_slots")
+}
+
+model Appointment {
+  id             String   @id @default(uuid()) @db.Uuid
+  institutionId  String   @map("institution_id") @db.Uuid
+  requestId      String   @map("request_id") @db.Uuid
+  authorityId    String   @map("authority_id") @db.Uuid
+  studentId      String   @map("student_id") @db.Uuid
+  slotId         String?  @map("slot_id") @db.Uuid
+  startTime      DateTime @map("start_time")
+  endTime        DateTime @map("end_time")
+  meetingType    String   @default("IN_PERSON") @map("meeting_type")
+  locationOrLink String   @map("location_or_link")
+  status         String   @default("PROPOSED") // PROPOSED | CONFIRMED | RESCHEDULED | CANCELLED | COMPLETED | NO_SHOW
+  notes          String?
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  request   Request           @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  authority User              @relation("AuthorityAppointments", fields: [authorityId], references: [id])
+  student   User              @relation("StudentAppointments", fields: [studentId], references: [id])
+  slot      AvailabilitySlot? @relation(fields: [slotId], references: [id])
+
+  @@index([authorityId, startTime])
+  @@index([institutionId, requestId])
+  @@map("appointments")
+}
+
+model Notification {
+  id            String    @id @default(uuid()) @db.Uuid
+  institutionId String    @map("institution_id") @db.Uuid
+  userId        String    @map("user_id") @db.Uuid
+  channel       String    @default("IN_APP")
+  priority      String    @default("NORMAL") // CRITICAL | NORMAL
+  title         String
+  body          String    // Strictly content-safe; never includes confidential complaint body (SRS-F-070)
+  linkPath      String?   @map("link_path")
+  readAt        DateTime? @map("read_at")
+  sentAt        DateTime? @map("sent_at")
+  createdAt     DateTime  @default(now()) @map("created_at")
+
+  institution Institution @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, readAt, createdAt])
+  @@map("notifications")
+}
+
+model NotificationPreference {
+  id           String  @id @default(uuid()) @db.Uuid
+  userId       String  @unique @map("user_id") @db.Uuid
+  emailEnabled Boolean @default(true) @map("email_enabled")
+  inAppEnabled Boolean @default(true) @map("in_app_enabled")
+  digestMode   Boolean @default(false) @map("digest_mode")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("notification_preferences")
+}
+
+model AuditLog {
+  id            String   @id @default(uuid()) @db.Uuid
+  institutionId String   @map("institution_id") @db.Uuid
+  actorId       String?  @map("actor_id") @db.Uuid
+  actorRole     String?  @map("actor_role")
+  entityType    String   @map("entity_type")
+  entityId      String   @map("entity_id")
+  action        String
+  oldValue      Json?    @map("old_value")
+  newValue      Json?    @map("new_value")
+  ipAddress     String?  @map("ip_address")
+  requestId     String?  @map("request_id")
+  prevHash      String   @map("prev_hash")
+  hash          String
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  institution Institution @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  actor       User?       @relation(fields: [actorId], references: [id])
+
+  @@index([institutionId, entityType, entityId, createdAt])
+  @@map("audit_logs")
+}
+
+model ExternalIdentityMap {
+  id             String   @id @default(uuid()) @db.Uuid
+  institutionId  String   @map("institution_id") @db.Uuid
+  userId         String   @map("user_id") @db.Uuid
+  provider       String   // KEYCLOAK_OIDC | ERP_ADAPTER
+  externalSubject String  @map("external_subject")
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([institutionId, provider, externalSubject])
+  @@map("external_identity_map")
+}

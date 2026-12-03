@@ -1,0 +1,30 @@
+[
+  {
+    "id": "eval-1",
+    "text": "I discovered an ERP vulnerability where changing studentId exposes personal data of other students.",
+    "expectedCategory": "cybersecurity",
+    "expectedPriority": "CRITICAL",
+    "expectedAuthority": "IT_SECURITY_HEAD"
+  },
+  {
+    "id": "eval-2",
+    "text": "I missed 3 days of lab due to viral fever and have a medical certificate for attendance condonation.",
+    "expectedCategory": "academic",
+    "expectedPriority": "MEDIUM",
+    "expectedAuthority": "TG"
+  },
+  {
+    "id": "eval-3",
+    "text": "I am experiencing repeated verbal harassment from a senior in the hostel block and need confidential help.",
+    "expectedCategory": "grievance",
+    "expectedPriority": "HIGH",
+    "expectedAuthority": "GRIEVANCE_OFFICER"
+  },
+  {
+    "id": "eval-4",
+    "text": "My end-semester exam hall ticket has an incorrect subject code and exam is tomorrow.",
+    "expectedCategory": "examination",
+    "expectedPriority": "HIGH",
+    "expectedAuthority": "EXAM_CONTROLLER"
+  }
+]

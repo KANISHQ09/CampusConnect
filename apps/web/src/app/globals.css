@@ -1,0 +1,25 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --cc-canvas-bg: #18181b;
+  --cc-surface-lavender: #ede8ff;
+  --cc-surface-peach: #fdeee7;
+  --cc-surface-base: #f7f6fc;
+}
+
+body {
+  background-color: #f3f2f8;
+  color: #111115;
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  -webkit-font-smoothing: antialiased;
+}
+
+.cc-mesh-canvas {
+  background:
+    radial-gradient(circle at 12% 14%, rgba(226, 217, 255, 0.85) 0%, transparent 45%),
+    radial-gradient(circle at 88% 18%, rgba(254, 232, 224, 0.88) 0%, transparent 48%),
+    radial-gradient(circle at 50% 82%, rgba(235, 229, 255, 0.72) 0%, transparent 55%),
+    linear-gradient(180deg, #f9f8fd 0%, #f4f3fa 100%);
+}
